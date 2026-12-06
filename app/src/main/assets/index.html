@@ -1,0 +1,113 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Bitcoin Monitor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#edf2fa;font-family:Arial,sans-serif;padding:18px}
+header{padding:18px 4px}
+h1{font-size:25px;margin:0 0 8px}
+.sub{color:#9baac0;font-size:13px}
+.card{background:#151f30;border:1px solid #26354a;border-radius:16px;padding:18px;margin:13px 0}
+h2{font-size:17px;margin:0 0 14px}
+.price{font-size:30px;font-weight:bold;color:#f5b942;direction:ltr;text-align:right}
+.small{font-size:12px;color:#9baac0;margin-top:8px}
+input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #35445a;background:#0c1626;color:white;font-size:15px;margin-top:9px}
+button{background:#e8a92e;color:#172033;font-weight:bold;border:0}
+.result{line-height:2;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#0d1727;padding:12px;border-radius:12px}
+.metric b{display:block;font-size:18px;margin-top:7px;direction:ltr;text-align:right}
+.warning{color:#ffd27a;line-height:1.9;font-size:13px}
+a{color:#f5b942}
+</style>
+</head>
+<body>
+<header>
+<h1>₿ Bitcoin Monitor</h1>
+<div class="sub">داشبورد پایش بیت‌کوین | نسخه آزمایشی</div>
+</header>
+
+<section class="card">
+<h2>قیمت لحظه‌ای بیت‌کوین</h2>
+<div class="price" id="price">در حال دریافت...</div>
+<div class="small" id="updated">قیمت به یورو</div>
+<button onclick="loadPrice()">به‌روزرسانی قیمت</button>
+</section>
+
+<section class="card">
+<h2>بررسی کیف پول عمومی</h2>
+<div class="small">فقط آدرس عمومی بیت‌کوین را وارد کن؛ هرگز عبارت بازیابی یا کلید خصوصی را وارد نکن.</div>
+<input id="address" placeholder="آدرس عمومی BTC">
+<button onclick="checkWallet()">بررسی موجودی و تراکنش‌ها</button>
+<div id="wallet" class="result"></div>
+</section>
+
+<section class="card">
+<h2>ماشین‌حساب هزینه برق</h2>
+<label>مصرف دستگاه (وات)</label>
+<input id="watts" type="number" value="1000">
+<label>قیمت هر کیلووات‌ساعت برق (یورو)</label>
+<input id="rate" type="number" value="0.30" step="0.01">
+<button onclick="calculate()">محاسبه هزینه</button>
+<div id="electric" class="result"></div>
+</section>
+
+<section class="card">
+<h2>وضعیت ماینینگ</h2>
+<div class="grid">
+<div class="metric">استخراج با گوشی<b>غیراقتصادی</b></div>
+<div class="metric">اتصال ASIC<b>در انتظار اتصال</b></div>
+</div>
+<p class="warning">این برنامه خودش بیت‌کوین استخراج نمی‌کند. برای استخراج واقعی به دستگاه ASIC و اتصال به استخر ماینینگ نیاز است. سودآوری تضمین‌شده نیست.</p>
+</section>
+
+<section class="card">
+<h2>امنیت</h2>
+<p class="warning">این برنامه فقط از آدرس عمومی برای بررسی اطلاعات بلاک‌چین استفاده می‌کند. عبارت بازیابی، رمز کیف پول و کلید خصوصی را در هیچ‌کجا وارد نکن.</p>
+</section>
+
+<script>
+async function loadPrice(){
+ const p=document.getElementById('price');
+ p.textContent='در حال دریافت...';
+ try{
+  const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=eur');
+  if(!r.ok) throw new Error();
+  const d=await r.json();
+  p.textContent=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(d.bitcoin.eur);
+  document.getElementById('updated').textContent='آخرین دریافت: '+new Date().toLocaleString('fa-IR');
+ }catch(e){p.textContent='دریافت قیمت ناموفق بود';}
+}
+async function checkWallet(){
+ const a=document.getElementById('address').value.trim();
+ const out=document.getElementById('wallet');
+ if(!a){out.textContent='ابتدا آدرس عمومی را وارد کن.';return;}
+ if(a.length<26||a.length>90){out.textContent='آدرس واردشده معتبر به نظر نمی‌رسد.';return;}
+ out.textContent='در حال بررسی بلاک‌چین...';
+ try{
+  const r=await fetch('https://mempool.space/api/address/'+encodeURIComponent(a));
+  if(!r.ok) throw new Error();
+  const d=await r.json();
+  const funded=d.chain_stats.funded_txo_sum+d.mempool_stats.funded_txo_sum;
+  const spent=d.chain_stats.spent_txo_sum+d.mempool_stats.spent_txo_sum;
+  const balance=(funded-spent)/100000000;
+  const tx=d.chain_stats.tx_count+d.mempool_stats.tx_count;
+  out.innerHTML='<hr>موجودی: <b>'+balance.toFixed(8)+' BTC</b><br>تعداد تراکنش‌ها: '+tx+'<br><a target="_blank" rel="noopener" href="https://mempool.space/address/'+encodeURIComponent(a)+'">مشاهده جزئیات در بلاک‌چین</a>';
+ }catch(e){out.textContent='بررسی ناموفق بود. آدرس یا اتصال اینترنت را بررسی کن.';}
+}
+function calculate(){
+ const w=Number(document.getElementById('watts').value);
+ const rate=Number(document.getElementById('rate').value);
+ if(w<0||rate<0){document.getElementById('electric').textContent='مقادیر نامعتبر است.';return;}
+ const day=w/1000*24*rate;
+ document.getElementById('electric').innerHTML='هزینه روزانه: <b>'+day.toFixed(2)+' یورو</b><br>هزینه ماهانه (۳۰ روز): <b>'+(day*30).toFixed(2)+' یورو</b>';
+}
+loadPrice();
+</script>
+</body>
+</html>
