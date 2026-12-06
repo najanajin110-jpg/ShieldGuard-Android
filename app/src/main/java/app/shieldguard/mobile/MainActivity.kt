@@ -19,11 +19,12 @@ class MainActivity : ComponentActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
+        webView.settings.allowContentAccess = false
 
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
 
-        webView.loadUrl("https://shieldnajin.floot.app")
+        webView.loadUrl("file:///android_asset/index.html")
 
         setContentView(webView)
     }
